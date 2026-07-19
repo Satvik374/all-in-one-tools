@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Age Calculator — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / Calculators / Age Calculator</div>
+    <div class="th-row">
+      <span class="th-icon g-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+      <div><h1>Age Calculator</h1><p>Find an exact age and time lived down to the day.</p></div>
+    </div>
+  </section>
+
+  <div class="panel reveal">
+    <div class="grid-2">
+      <div class="field-group"><label class="field" for="dob">Date of birth</label><input type="date" id="dob" /></div>
+      <div class="field-group"><label class="field" for="target">Age at date</label><input type="date" id="target" /></div>
+    </div>
+    <button class="btn btn-primary" id="calcBtn">Calculate Age</button>
+  </div>
+
+  <div class="panel reveal hidden" id="resultPanel">
+    <div class="stat-cards">
+      <div class="stat"><div class="s-val good" id="yMain">—</div><div class="s-lbl">Years, months, days</div></div>
+      <div class="stat"><div class="s-val" id="vMonths">—</div><div class="s-lbl">Total months</div></div>
+      <div class="stat"><div class="s-val" id="vWeeks">—</div><div class="s-lbl">Total weeks</div></div>
+      <div class="stat"><div class="s-val" id="vDays">—</div><div class="s-lbl">Total days</div></div>
+      <div class="stat"><div class="s-val" id="vHours">—</div><div class="s-lbl">Total hours</div></div>
+      <div class="stat"><div class="s-val" id="vNext">—</div><div class="s-lbl">Next birthday in</div></div>
+    </div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const fmt = n => n.toLocaleString();
+$('#target').valueAsDate = new Date();
+
+function calc(){
+  const dobStr=$('#dob').value, tgtStr=$('#target').value;
+  if(!dobStr){ AIO.toast('Pick a date of birth','err'); return; }
+  const dob=new Date(dobStr+'T00:00:00'), tgt=new Date((tgtStr||new Date().toISOString().slice(0,10))+'T00:00:00');
+  if(tgt<dob){ AIO.toast('Target date is before birth date','err'); return; }
+
+  let y=tgt.getFullYear()-dob.getFullYear();
+  let m=tgt.getMonth()-dob.getMonth();
+  let d=tgt.getDate()-dob.getDate();
+  if(d<0){ m--; const pm=new Date(tgt.getFullYear(),tgt.getMonth(),0).getDate(); d+=pm; }
+  if(m<0){ y--; m+=12; }
+
+  const ms=tgt-dob;
+  const days=Math.floor(ms/86400000);
+  const months=y*12+m;
+  const weeks=Math.floor(days/7);
+  const hours=Math.floor(ms/3600000);
+
+  // next birthday
+  let nb=new Date(tgt.getFullYear(),dob.getMonth(),dob.getDate());
+  if(nb<tgt) nb=new Date(tgt.getFullYear()+1,dob.getMonth(),dob.getDate());
+  const nbDays=Math.ceil((nb-tgt)/86400000);
+
+  $('#yMain').textContent=`${y}y ${m}m ${d}d`;
+  $('#vMonths').textContent=fmt(months);
+  $('#vWeeks').textContent=fmt(weeks);
+  $('#vDays').textContent=fmt(days);
+  $('#vHours').textContent=fmt(hours);
+  $('#vNext').textContent= nbDays===0 ? '🎉 Today!' : fmt(nbDays)+' days';
+  $('#resultPanel').classList.remove('hidden');
+}
+$('#calcBtn').addEventListener('click',calc);
+</script>
+</body>
+</html>

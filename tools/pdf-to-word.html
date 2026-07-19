@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PDF to Word — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / PDF / PDF to Word</div>
+    <div class="th-row">
+      <span class="th-icon g-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M13 3v5h5"/><path d="m8 12 1.5 5L11 13l1.5 4L14 12"/></svg></span>
+      <div><h1>PDF → Word</h1><p>Extract the text from a PDF into an editable .docx document.</p></div>
+    </div>
+  </section>
+
+  <div class="note warn reveal" style="margin-bottom:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> This extracts the text content into Word. Complex layouts, columns and images are simplified, and scanned (image-only) PDFs won't contain text — use <a href="pdf-ocr.html" style="color:var(--brand-2)">PDF OCR</a> for those.</div>
+
+  <div class="panel reveal">
+    <div class="dropzone" id="dz" tabindex="0">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+      <strong>Drop a PDF</strong><div class="dz-sub">Text is extracted locally</div>
+    </div>
+    <input type="file" id="fileInput" class="hidden" accept="application/pdf,.pdf" />
+  </div>
+
+  <div class="panel reveal hidden" id="opts">
+    <button class="btn btn-primary" id="goBtn">Convert to Word (.docx)</button>
+    <div id="prog" class="mt-2"></div>
+    <div class="field-group mt-2 hidden" id="previewWrap"><label class="field">Extracted text preview</label><textarea id="preview" readonly style="min-height:200px"></textarea></div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+let pdfData=null, baseName='document';
+
+AIO.dropzone($('#dz'),$('#fileInput'),{ accept:'.pdf,application/pdf', onFiles:async(files)=>{
+  baseName=files[0].name.replace(/\.pdf$/i,''); pdfData=await AIO.readAsArrayBuffer(files[0]);
+  $('#opts').classList.remove('hidden'); AIO.toast('PDF loaded');
+}});
+
+function lines(items){
+  // group text items into lines by their y position
+  const rows=[];
+  items.forEach(it=>{ const y=Math.round(it.transform[5]); let row=rows.find(r=>Math.abs(r.y-y)<4); if(!row){ row={y,parts:[]}; rows.push(row); } row.parts.push({x:it.transform[4],s:it.str}); });
+  rows.sort((a,b)=>b.y-a.y);
+  return rows.map(r=>r.parts.sort((a,b)=>a.x-b.x).map(p=>p.s).join('').replace(/\s+/g,' ').trim()).filter(Boolean);
+}
+
+$('#goBtn').onclick=async()=>{
+  if(!pdfData)return;
+  const pr=AIO.progress($('#prog'),'Extracting text…');
+  try{
+    const pdf=await pdfjsLib.getDocument({data:pdfData.slice(0)}).promise;
+    const { Document, Packer, Paragraph, TextRun, HeadingLevel }=docx;
+    const children=[]; let previewText='';
+    for(let i=1;i<=pdf.numPages;i++){
+      pr.set((i-1)/pdf.numPages*100,`Page ${i} / ${pdf.numPages}`);
+      const page=await pdf.getPage(i); const content=await page.getTextContent();
+      const pageLines=lines(content.items);
+      if(i>1) children.push(new Paragraph({ text:'', pageBreakBefore:true }));
+      pageLines.forEach(l=>{ children.push(new Paragraph({ children:[new TextRun(l)] })); previewText+=l+'\n'; });
+      previewText+='\n';
+    }
+    if(!children.length){ pr.done(); AIO.toast('No selectable text found — try PDF OCR','err'); return; }
+    pr.set(100,'Building document…');
+    const doc=new Document({ sections:[{ children }] });
+    const blob=await Packer.toBlob(doc);
+    AIO.download(blob,baseName+'.docx');
+    pr.done();
+    $('#previewWrap').classList.remove('hidden'); $('#preview').value=previewText.trim().slice(0,5000);
+    AIO.toast('Word document downloaded');
+  }catch(e){ pr.done(); AIO.toast('Failed: '+e.message,'err'); }
+};
+</script>
+</body>
+</html>

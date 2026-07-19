@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Image Compressor — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / Image / Image Compressor</div>
+    <div class="th-row">
+      <span class="th-icon g-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3M8 3H5a2 2 0 0 0-2 2v3"/><path d="m9 15 3-3 3 3"/></svg></span>
+      <div><h1>Image Compressor</h1><p>Shrink JPG, PNG and WEBP files while keeping them looking good.</p></div>
+    </div>
+  </section>
+
+  <div class="panel reveal">
+    <div class="dropzone" id="dz" tabindex="0">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+      <strong>Drop images to compress</strong>
+      <div class="dz-sub">Multiple files supported</div>
+    </div>
+    <input type="file" id="fileInput" class="hidden" accept="image/*" multiple />
+  </div>
+
+  <div class="panel reveal hidden" id="opts">
+    <div class="grid-2">
+      <div class="field-group"><label class="field">Quality: <strong id="qVal">75</strong>%</label><div class="range-row"><input type="range" id="quality" min="10" max="100" value="75" /></div></div>
+      <div class="field-group"><label class="field">Max width (px, 0 = keep)</label><input type="number" id="maxW" value="0" min="0" /></div>
+    </div>
+    <label class="switch" style="margin-bottom:14px"><input type="checkbox" id="toJpeg" checked /><span class="track"></span> Output as JPG (best compression)</label>
+    <button class="btn btn-primary" id="goBtn">Compress &amp; Download</button>
+    <div id="prog" class="mt-2"></div>
+    <div id="results" class="file-list mt-2"></div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let files=[];
+AIO.dropzone($('#dz'),$('#fileInput'),{ accept:'image/*', onFiles:(a)=>{ files=files.concat(a); $('#opts').classList.remove('hidden'); AIO.toast(files.length+' image(s) ready'); }});
+$('#quality').oninput=e=>$('#qVal').textContent=e.target.value;
+
+async function compress(file){
+  const img=await AIO.loadImage(await AIO.readAsDataURL(file));
+  let w=img.naturalWidth,h=img.naturalHeight;
+  const maxW=+$('#maxW').value;
+  if(maxW>0&&w>maxW){ h=Math.round(h*maxW/w); w=maxW; }
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+  const ctx=cv.getContext('2d');
+  const jpeg=$('#toJpeg').checked;
+  if(jpeg){ ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,h); }
+  ctx.imageSmoothingQuality='high'; ctx.drawImage(img,0,0,w,h);
+  const type=jpeg?'image/jpeg':(file.type==='image/png'?'image/png':file.type||'image/jpeg');
+  const blob=await new Promise(r=>cv.toBlob(r,type,$('#quality').value/100));
+  return { blob, type, name:file.name.replace(/\.[^.]+$/,'')+(jpeg?'.jpg':file.name.match(/\.[^.]+$/)?.[0]||'.png') };
+}
+
+$('#goBtn').onclick=async()=>{
+  if(!files.length)return;
+  const pr=AIO.progress($('#prog'),'Compressing…'); $('#results').innerHTML='';
+  const out=[]; let origTotal=0,newTotal=0;
+  try{
+    for(let i=0;i<files.length;i++){
+      pr.set((i/files.length)*100,`Compressing ${i+1} / ${files.length}`);
+      const r=await compress(files[i]); out.push(r); origTotal+=files[i].size; newTotal+=r.blob.size;
+      const saved=Math.max(0,100-(r.blob.size/files[i].size*100));
+      const item=AIO.el('div',{class:'file-item'});
+      item.innerHTML=`<div class="fi-thumb">${AIO.icon('image')}</div><div class="fi-meta"><div class="fi-name">${r.name}</div><div class="fi-sub">${AIO.bytes(files[i].size)} → ${AIO.bytes(r.blob.size)} · saved ${saved.toFixed(0)}%</div></div>`;
+      $('#results').appendChild(item);
+    }
+    pr.done();
+    if(out.length===1) AIO.download(out[0].blob,out[0].name);
+    else { const zip=new JSZip(); out.forEach(o=>zip.file(o.name,o.blob)); AIO.download(await zip.generateAsync({type:'blob'}),'compressed-images.zip'); }
+    AIO.toast(`Saved ${AIO.bytes(Math.max(0,origTotal-newTotal))} overall`);
+  }catch(e){ pr.done(); AIO.toast('Compression failed','err'); }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Humanizer — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / AI / AI Humanizer</div>
+    <div class="th-row">
+      <span class="th-icon g-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5z"/></svg></span>
+      <div><h1>AI Humanizer</h1><p>Rewrite essays, paragraphs or sentences so they read naturally — powered by OpenRouter.</p></div>
+    </div>
+  </section>
+
+  <div id="status"></div>
+
+  <div class="panel reveal">
+    <div class="field-group">
+      <div class="row" style="justify-content:space-between"><label class="field" style="margin:0">Your text</label><span class="faint" id="count" style="font-size:.8rem">0 chars</span></div>
+      <textarea id="input" class="mt-1" style="min-height:180px" placeholder="Paste the text you want to humanize…"></textarea>
+    </div>
+    <div class="grid-2">
+      <div class="field-group"><label class="field">Tone</label><select id="tone"><option value="natural">Natural</option><option value="casual">Casual</option><option value="formal">Formal</option><option value="academic">Academic</option><option value="simple">Simple / plain</option><option value="confident">Confident</option></select></div>
+      <div class="field-group"><label class="field">Rewrite strength</label><select id="strength"><option value="light">Light — subtle touch-ups</option><option value="medium" selected>Medium — balanced</option><option value="heavy">Heavy — free rewrite</option></select></div>
+    </div>
+    <button class="btn btn-primary" id="goBtn">Humanize Text</button>
+    <div id="prog" class="mt-2"></div>
+  </div>
+
+  <div class="panel reveal hidden" id="resultPanel">
+    <div class="row" style="justify-content:space-between"><label class="field" style="margin:0">Humanized result</label><span class="faint" id="modelInfo" style="font-size:.78rem"></span></div>
+    <textarea id="output" class="mt-1" style="min-height:180px"></textarea>
+    <div class="row mt-2"><button class="btn" id="copyBtn">Copy</button><button class="btn btn-ghost" id="dlBtn">Download .txt</button><button class="btn btn-ghost" id="reuseBtn">Send back to input</button></div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+
+async function checkBackend(){
+  try{
+    const h=await AIO.api('/api/health');
+    if(!h.keyConfigured){ banner('warn','No API key configured','Add <code>OPENROUTER_API_KEY</code> to your <code>.env</code> file and restart the server (<code>npm start</code>).'); return false; }
+    return true;
+  }catch(e){
+    banner('warn','Backend not reachable','This AI tool needs the local server. In the project folder run <code>npm install</code> then <code>npm start</code>, and open the site at <code>http://localhost:3000</code>.');
+    return false;
+  }
+}
+function banner(type,title,html){
+  $('#status').innerHTML=`<div class="note ${type==='warn'?'warn':''} reveal" style="margin-bottom:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><strong>${title}</strong><br><span class="muted" style="font-size:.88rem">${html}</span></div></div>`;
+}
+
+$('#input').addEventListener('input',()=>$('#count').textContent=$('#input').value.length.toLocaleString()+' chars');
+
+$('#goBtn').onclick=async()=>{
+  const text=$('#input').value.trim();
+  if(!text){ AIO.toast('Enter some text first','err'); return; }
+  if(text.length>12000){ AIO.toast('Text too long (max ~12,000 chars)','err'); return; }
+  $('#goBtn').disabled=true;
+  const pr=AIO.progress($('#prog'),'Humanizing… this can take a few seconds');
+  pr.set(40);
+  try{
+    const data=await AIO.api('/api/humanize',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ text, tone:$('#tone').value, strength:$('#strength').value }) });
+    pr.done();
+    $('#output').value=data.result; $('#modelInfo').textContent='via '+(data.model||'OpenRouter');
+    $('#resultPanel').classList.remove('hidden'); $('#resultPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
+    AIO.toast('Done');
+  }catch(e){ pr.done(); AIO.toast(e.message,'err'); banner('warn','Request failed', e.message); }
+  finally{ $('#goBtn').disabled=false; }
+};
+$('#copyBtn').onclick=()=>{ if($('#output').value){ navigator.clipboard.writeText($('#output').value); AIO.toast('Copied'); } };
+$('#dlBtn').onclick=()=>AIO.download(new Blob([$('#output').value],{type:'text/plain'}),'humanized.txt');
+$('#reuseBtn').onclick=()=>{ $('#input').value=$('#output').value; $('#input').dispatchEvent(new Event('input')); $('#input').scrollIntoView({behavior:'smooth'}); };
+
+checkBackend();
+</script>
+</body>
+</html>

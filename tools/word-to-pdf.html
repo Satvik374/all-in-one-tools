@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Word to PDF - All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / PDF / Word to PDF</div>
+    <div class="th-row">
+      <span class="th-icon g-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M13 3v5h5"/><path d="M8 12h8M8 16h8M8 8h2"/></svg></span>
+      <div><h1>Word &rarr; PDF</h1><p>Convert a .docx Word document into a clean PDF locally in your browser.</p></div>
+    </div>
+  </section>
+
+  <div class="note warn reveal" style="margin-bottom:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> This converts readable text from .docx files. Complex formatting, columns, images, headers and footers are simplified.</div>
+
+  <div class="panel reveal">
+    <div class="dropzone" id="dz" tabindex="0">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+      <strong>Drop a Word document</strong><div class="dz-sub">DOCX only - converted locally, no uploads</div>
+    </div>
+    <input type="file" id="fileInput" class="hidden" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+    <div id="fileList" class="file-list mt-2"></div>
+  </div>
+
+  <div class="panel reveal hidden" id="opts">
+    <div class="grid-3">
+      <div class="field-group"><label class="field">Page size</label><select id="pageSize"><option value="a4">A4</option><option value="letter">Letter</option></select></div>
+      <div class="field-group"><label class="field">Font size</label><input type="number" id="fontSize" value="11" min="8" max="18" /></div>
+      <div class="field-group"><label class="field">Line spacing</label><select id="lineSpacing"><option value="1.2">Compact</option><option value="1.35" selected>Normal</option><option value="1.6">Relaxed</option></select></div>
+    </div>
+    <button class="btn btn-primary" id="goBtn">Convert to PDF</button>
+    <div id="prog" class="mt-2"></div>
+    <div class="field-group mt-2 hidden" id="previewWrap"><label class="field">Extracted text preview</label><textarea id="preview" readonly style="min-height:200px"></textarea></div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const PAGE_SIZES = { a4: [595.28, 841.89], letter: [612, 792] };
+let docxData = null, baseName = 'document', currentFile = null;
+
+AIO.dropzone($('#dz'), $('#fileInput'), { accept: '.docx,' + DOCX_MIME, onFiles: async(files) => {
+  currentFile = files[0];
+  baseName = currentFile.name.replace(/\.docx$/i, '');
+  docxData = await AIO.readAsArrayBuffer(currentFile);
+  $('#opts').classList.remove('hidden');
+  $('#previewWrap').classList.add('hidden');
+  renderFile();
+  AIO.toast('Word document loaded');
+}});
+
+function renderFile() {
+  $('#fileList').innerHTML = '';
+  if (!currentFile) return;
+  const item = AIO.el('div', { class: 'file-item' });
+  item.innerHTML = `<div class="fi-thumb">${AIO.icon('file')}</div><div class="fi-meta"><div class="fi-name"></div><div class="fi-sub"></div></div><span class="fi-x">${AIO.icon('x')}</span>`;
+  item.querySelector('.fi-name').textContent = currentFile.name;
+  item.querySelector('.fi-sub').textContent = AIO.bytes(currentFile.size) + ' DOCX';
+  item.querySelector('.fi-x').onclick = () => {
+    currentFile = null; docxData = null; $('#opts').classList.add('hidden'); $('#fileList').innerHTML = '';
+  };
+  $('#fileList').appendChild(item);
+}
+
+async function extractDocxText(arrayBuffer) {
+  const zip = await JSZip.loadAsync(arrayBuffer);
+  const documentXml = zip.file('word/document.xml');
+  if (!documentXml) throw new Error('This file is not a valid .docx document.');
+
+  const xmlText = await documentXml.async('text');
+  const xml = new DOMParser().parseFromString(xmlText, 'application/xml');
+  if (xml.getElementsByTagName('parsererror').length) throw new Error('Could not read the Word document XML.');
+
+  const body = Array.from(xml.getElementsByTagName('*')).find(node => node.localName === 'body') || xml;
+  const paragraphs = Array.from(body.getElementsByTagName('*')).filter(node => node.localName === 'p');
+  const lines = paragraphs.map(readParagraph).map(line => line.replace(/\u00a0/g, ' ').trimEnd());
+  return lines.join('\n').replace(/\n{4,}/g, '\n\n\n').trim();
+}
+
+function readParagraph(paragraph) {
+  let text = '';
+  const walk = (node) => {
+    Array.from(node.childNodes).forEach(child => {
+      if (child.nodeType !== Node.ELEMENT_NODE) return;
+      if (child.localName === 't') text += child.textContent || '';
+      else if (child.localName === 'tab') text += '    ';
+      else if (child.localName === 'br' || child.localName === 'cr') text += '\n';
+      else walk(child);
+    });
+  };
+  walk(paragraph);
+  return text;
+}
+
+function safePdfText(text) {
+  return text
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u2026/g, '...')
+    .replace(/\u2022/g, '*')
+    .replace(/\u00a0/g, ' ')
+    .replace(/[^\x09\x0a\x0d\x20-\x7e\xa1-\xff]/g, '?');
+}
+
+function wrapText(text, font, size, maxWidth) {
+  const words = text.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const lines = [];
+  let line = '';
+  words.forEach(word => {
+    const next = line ? line + ' ' + word : word;
+    if (font.widthOfTextAtSize(next, size) <= maxWidth) {
+      line = next;
+    } else {
+      if (line) lines.push(line);
+      if (font.widthOfTextAtSize(word, size) > maxWidth) {
+        const parts = splitLongWord(word, font, size, maxWidth);
+        lines.push(...parts.slice(0, -1));
+        line = parts[parts.length - 1] || '';
+      } else {
+        line = word;
+      }
+    }
+  });
+  if (line) lines.push(line);
+  return lines;
+}
+
+function splitLongWord(word, font, size, maxWidth) {
+  const parts = [];
+  let part = '';
+  for (const ch of word) {
+    if (part && font.widthOfTextAtSize(part + ch, size) > maxWidth) {
+      parts.push(part);
+      part = ch;
+    } else {
+      part += ch;
+    }
+  }
+  if (part) parts.push(part);
+  return parts;
+}
+
+async function buildPdf(text, options) {
+  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const pageSize = PAGE_SIZES[options.pageSize] || PAGE_SIZES.a4;
+  const margin = 54;
+  const fontSize = Math.max(8, Math.min(18, Number(options.fontSize) || 11));
+  const lineHeight = fontSize * (Number(options.lineSpacing) || 1.35);
+  const maxWidth = pageSize[0] - margin * 2;
+  let page = pdf.addPage(pageSize);
+  let y = pageSize[1] - margin;
+
+  const addPage = () => {
+    page = pdf.addPage(pageSize);
+    y = pageSize[1] - margin;
+  };
+
+  const drawLine = (line) => {
+    if (y < margin + lineHeight) addPage();
+    page.drawText(line, { x: margin, y, size: fontSize, font, color: rgb(0.08, 0.09, 0.12) });
+    y -= lineHeight;
+  };
+
+  safePdfText(text).split(/\r?\n/).forEach(paragraph => {
+    if (!paragraph.trim()) {
+      y -= lineHeight;
+      if (y < margin + lineHeight) addPage();
+      return;
+    }
+    wrapText(paragraph, font, fontSize, maxWidth).forEach(drawLine);
+    y -= lineHeight * 0.25;
+  });
+
+  return pdf.save();
+}
+
+$('#goBtn').onclick = async() => {
+  if (!docxData) return;
+  const pr = AIO.progress($('#prog'), 'Reading Word document...');
+  $('#goBtn').disabled = true;
+  try {
+    const text = await extractDocxText(docxData.slice(0));
+    if (!text) {
+      pr.done();
+      AIO.toast('No readable text found in this .docx file', 'err');
+      return;
+    }
+    $('#previewWrap').classList.remove('hidden');
+    $('#preview').value = text.slice(0, 5000);
+    pr.set(55, 'Building PDF...');
+    const bytes = await buildPdf(text, {
+      pageSize: $('#pageSize').value,
+      fontSize: $('#fontSize').value,
+      lineSpacing: $('#lineSpacing').value,
+    });
+    pr.set(100, 'Saving...');
+    AIO.download(new Blob([bytes], { type: 'application/pdf' }), baseName + '.pdf');
+    pr.done();
+    AIO.toast('PDF downloaded');
+  } catch (e) {
+    pr.done();
+    AIO.toast('Failed: ' + e.message, 'err');
+  } finally {
+    $('#goBtn').disabled = false;
+  }
+};
+</script>
+</body>
+</html>

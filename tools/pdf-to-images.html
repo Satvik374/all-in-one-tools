@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PDF to Images — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / PDF / PDF to Images</div>
+    <div class="th-row">
+      <span class="th-icon g-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.6"/><path d="m21 14-4-4L7 20"/></svg></span>
+      <div><h1>PDF → Images</h1><p>Render each page of a PDF to a PNG or JPG image.</p></div>
+    </div>
+  </section>
+
+  <div class="panel reveal">
+    <div class="dropzone" id="dz" tabindex="0">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+      <strong>Drop a PDF here or click to browse</strong><div class="dz-sub">Rendered locally in your browser</div>
+    </div>
+    <input type="file" id="fileInput" class="hidden" accept="application/pdf,.pdf" />
+  </div>
+
+  <div class="panel reveal hidden" id="opts">
+    <div class="grid-2">
+      <div class="field-group"><label class="field">Format</label><select id="format"><option value="image/png">PNG (lossless)</option><option value="image/jpeg">JPG (smaller)</option></select></div>
+      <div class="field-group"><label class="field">Resolution</label><select id="scale"><option value="1">Standard (72 dpi)</option><option value="2" selected>High (144 dpi)</option><option value="3">Very high (216 dpi)</option></select></div>
+    </div>
+    <button class="btn btn-primary" id="goBtn">Convert to Images</button>
+    <div id="prog" class="mt-2"></div>
+    <div id="preview" class="preview-grid mt-2"></div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+let pdfData=null, baseName='document';
+
+AIO.dropzone($('#dz'),$('#fileInput'),{ accept:'.pdf,application/pdf', onFiles:async(files)=>{
+  baseName=files[0].name.replace(/\.pdf$/i,''); pdfData=await AIO.readAsArrayBuffer(files[0]);
+  $('#opts').classList.remove('hidden'); AIO.toast('PDF loaded — choose options');
+}});
+
+$('#goBtn').onclick=async()=>{
+  if(!pdfData)return;
+  const format=$('#format').value, scale=+$('#scale').value;
+  const ext=format==='image/png'?'png':'jpg';
+  const pr=AIO.progress($('#prog'),'Rendering pages…'); $('#preview').innerHTML='';
+  try{
+    const pdf=await pdfjsLib.getDocument({data:pdfData.slice(0)}).promise;
+    const zip=new JSZip(); const blobs=[];
+    for(let i=1;i<=pdf.numPages;i++){
+      pr.set((i-1)/pdf.numPages*100,`Page ${i} / ${pdf.numPages}`);
+      const page=await pdf.getPage(i); const vp=page.getViewport({scale});
+      const cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
+      const ctx=cv.getContext('2d');
+      if(format==='image/jpeg'){ ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height); }
+      await page.render({canvasContext:ctx,viewport:vp}).promise;
+      const blob=await new Promise(r=>cv.toBlob(r,format,0.92));
+      const name=`${baseName}-page-${String(i).padStart(3,'0')}.${ext}`;
+      zip.file(name,blob); blobs.push({blob,name});
+      const pv=AIO.el('div',{class:'pv'}); pv.innerHTML=`<img src="${URL.createObjectURL(blob)}"/><div class="pv-cap">Page ${i}</div>`; $('#preview').appendChild(pv);
+    }
+    pr.set(100,'Packaging…');
+    if(blobs.length===1) AIO.download(blobs[0].blob,blobs[0].name);
+    else AIO.download(await zip.generateAsync({type:'blob'}),`${baseName}-images.zip`);
+    pr.done(); AIO.toast(`Exported ${blobs.length} page(s)`);
+  }catch(e){ pr.done(); AIO.toast('Failed: '+e.message,'err'); }
+};
+</script>
+</body>
+</html>

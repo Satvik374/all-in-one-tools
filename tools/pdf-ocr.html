@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PDF OCR — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / PDF / PDF OCR</div>
+    <div class="th-row">
+      <span class="th-icon g-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></span>
+      <div><h1>PDF OCR</h1><p>Read text from scanned PDFs and images using on-device OCR (Tesseract).</p></div>
+    </div>
+  </section>
+
+  <div class="note reveal" style="margin-bottom:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg> The OCR engine (~a few MB) loads on first run and then works fully offline. Accuracy depends on scan quality.</div>
+
+  <div class="panel reveal">
+    <div class="dropzone" id="dz" tabindex="0">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+      <strong>Drop a PDF or image</strong><div class="dz-sub">PDF · PNG · JPG</div>
+    </div>
+    <input type="file" id="fileInput" class="hidden" accept="application/pdf,.pdf,image/*" />
+  </div>
+
+  <div class="panel reveal hidden" id="opts">
+    <div class="field-group">
+      <label class="field">Language</label>
+      <select id="lang"><option value="eng">English</option><option value="spa">Spanish</option><option value="fra">French</option><option value="deu">German</option><option value="hin">Hindi</option><option value="por">Portuguese</option><option value="ita">Italian</option><option value="chi_sim">Chinese (Simplified)</option><option value="ara">Arabic</option><option value="rus">Russian</option></select>
+    </div>
+    <button class="btn btn-primary" id="goBtn">Run OCR</button>
+    <div id="prog" class="mt-2"></div>
+    <div class="field-group mt-2 hidden" id="outWrap">
+      <div class="row" style="justify-content:space-between"><label class="field" style="margin:0">Recognised text</label><button class="btn btn-sm" id="copyBtn">Copy</button></div>
+      <textarea id="out" style="min-height:240px" class="mt-1"></textarea>
+      <button class="btn mt-2" id="dlBtn">Download .txt</button>
+    </div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js"></script>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+let file=null, baseName='document';
+
+AIO.dropzone($('#dz'),$('#fileInput'),{ accept:'.pdf,application/pdf,image/*', onFiles:(a)=>{ file=a[0]; baseName=file.name.replace(/\.[^.]+$/,''); $('#opts').classList.remove('hidden'); AIO.toast('Loaded: '+file.name); }});
+
+async function pdfPagesToCanvases(buf){
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise; const canvases=[];
+  for(let i=1;i<=pdf.numPages;i++){ const page=await pdf.getPage(i); const vp=page.getViewport({scale:2}); const cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height; const ctx=cv.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height); await page.render({canvasContext:ctx,viewport:vp}).promise; canvases.push(cv); }
+  return canvases;
+}
+
+$('#goBtn').onclick=async()=>{
+  if(!file)return;
+  const lang=$('#lang').value;
+  const pr=AIO.progress($('#prog'),'Preparing…'); $('#goBtn').disabled=true;
+  try{
+    let images=[];
+    if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){ pr.set(5,'Rendering PDF pages…'); images=await pdfPagesToCanvases(await AIO.readAsArrayBuffer(file)); }
+    else { images=[await AIO.loadImage(await AIO.readAsDataURL(file))]; }
+
+    const worker=await Tesseract.createWorker(lang,1,{ logger:m=>{ if(m.status==='recognizing text') pr.set(20+m.progress*75, `Reading… ${Math.round(m.progress*100)}%`); else pr.set(10,m.status); } });
+    let text='';
+    for(let i=0;i<images.length;i++){ pr.set(15,`Page ${i+1} / ${images.length}`); const { data }=await worker.recognize(images[i]); text+=(images.length>1?`\n\n— Page ${i+1} —\n`:'')+data.text.trim()+'\n'; }
+    await worker.terminate();
+    pr.done(); $('#outWrap').classList.remove('hidden'); $('#out').value=text.trim();
+    AIO.toast('OCR complete'); $('#goBtn').disabled=false;
+  }catch(e){ pr.done(); $('#goBtn').disabled=false; AIO.toast('OCR failed: '+e.message,'err'); }
+};
+$('#copyBtn').onclick=()=>{ if($('#out').value){ navigator.clipboard.writeText($('#out').value); AIO.toast('Text copied'); } };
+$('#dlBtn').onclick=()=>{ AIO.download(new Blob([$('#out').value],{type:'text/plain'}),baseName+'-ocr.txt'); };
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Currency Converter — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / Calculators / Currency Converter</div>
+    <div class="th-row">
+      <span class="th-icon g-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.5 9a3 3 0 0 0-2.5-1.2C10 7.8 9 8.7 9 10c0 2.6 6 1.4 6 4 0 1.3-1 2.2-3 2.2A3 3 0 0 1 9.5 15M12 6v2M12 16v2"/></svg></span>
+      <div><h1>Currency Converter</h1><p>Live exchange rates from the European Central Bank via the free Frankfurter API.</p></div>
+    </div>
+  </section>
+
+  <div class="panel reveal">
+    <div class="grid-2" style="align-items:end">
+      <div class="field-group"><label class="field">Amount</label><input type="number" id="amount" value="100" min="0" step="any" /><div id="from" class="mt-1"></div></div>
+      <div class="field-group"><label class="field">Converted</label><input type="text" id="result" readonly /><div id="to" class="mt-1"></div></div>
+    </div>
+    <div class="row" style="justify-content:space-between">
+      <button class="btn btn-sm btn-ghost" id="swapBtn">⇅ Swap</button>
+      <span class="faint" id="rateInfo" style="font-size:.82rem">Loading rates…</span>
+    </div>
+  </div>
+  <div class="note mt-2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg> Rates need an internet connection and are indicative (ECB reference rates, updated each business day).</div>
+</main>
+<footer data-site-footer></footer>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const API='https://api.frankfurter.app';
+let fromCombo=null, toCombo=null;
+
+async function init(){
+  try{
+    const r=await fetch(API+'/currencies'); const data=await r.json();
+    const items=Object.keys(data).map(code=>({ code, name:data[code] }));
+    fromCombo=AIO.combo($('#from'),items,{ value:'USD', placeholder:'Search currency or country…', onChange:convert });
+    toCombo  =AIO.combo($('#to'),  items,{ value:'INR', placeholder:'Search currency or country…', onChange:convert });
+    convert();
+  }catch(e){ $('#rateInfo').textContent='Could not load rates (offline?)'; AIO.toast('Failed to load currencies','err'); }
+}
+
+let timer;
+async function convert(){
+  if(!fromCombo||!toCombo) return;
+  const amt=parseFloat($('#amount').value), from=fromCombo.value(), to=toCombo.value();
+  if(isNaN(amt)){ $('#result').value=''; return; }
+  if(from===to){ $('#result').value=amt.toFixed(2); $('#rateInfo').textContent='1 '+from+' = 1 '+to; return; }
+  $('#rateInfo').textContent='Converting…';
+  try{
+    const r=await fetch(`${API}/latest?amount=${amt}&from=${from}&to=${to}`);
+    const data=await r.json(); const out=data.rates[to];
+    $('#result').value=out.toLocaleString(undefined,{maximumFractionDigits:4});
+    const unit=(out/amt);
+    $('#rateInfo').textContent=`1 ${from} = ${unit.toLocaleString(undefined,{maximumFractionDigits:4})} ${to} · ${data.date}`;
+  }catch(e){ $('#rateInfo').textContent='Conversion failed'; AIO.toast('Conversion failed','err'); }
+}
+const debounced=()=>{ clearTimeout(timer); timer=setTimeout(convert,300); };
+$('#amount').addEventListener('input',debounced);
+$('#swapBtn').onclick=()=>{ const a=fromCombo.value(); fromCombo.set(toCombo.value()); toCombo.set(a); };
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Unit Converter — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / Calculators / Unit Converter</div>
+    <div class="th-row">
+      <span class="th-icon g-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h13l-3-3M21 17H8l3 3"/></svg></span>
+      <div><h1>Unit Converter</h1><p>Convert length, mass, temperature, area, volume, speed, time and digital storage.</p></div>
+    </div>
+  </section>
+
+  <div class="panel reveal">
+    <div class="field-group">
+      <label class="field">Category</label>
+      <select id="cat"></select>
+    </div>
+    <div class="grid-2" style="align-items:end">
+      <div class="field-group"><label class="field">From</label><input type="number" id="fromVal" value="1" /><select id="fromUnit" class="mt-1"></select></div>
+      <div class="field-group"><label class="field">To</label><input type="number" id="toVal" readonly /><select id="toUnit" class="mt-1"></select></div>
+    </div>
+    <button class="btn btn-sm btn-ghost" id="swapBtn" style="margin-top:4px">⇅ Swap units</button>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+// factor = how many base units in 1 of this unit
+const UNITS = {
+  Length:   { base:'m', u:{ 'Millimetre':0.001,'Centimetre':0.01,'Metre':1,'Kilometre':1000,'Inch':0.0254,'Foot':0.3048,'Yard':0.9144,'Mile':1609.344,'Nautical mile':1852 } },
+  Mass:     { base:'kg', u:{ 'Milligram':1e-6,'Gram':0.001,'Kilogram':1,'Tonne':1000,'Ounce':0.0283495,'Pound':0.453592,'Stone':6.35029 } },
+  Area:     { base:'m²', u:{ 'Sq millimetre':1e-6,'Sq centimetre':1e-4,'Sq metre':1,'Hectare':1e4,'Sq kilometre':1e6,'Sq inch':0.00064516,'Sq foot':0.092903,'Acre':4046.86 } },
+  Volume:   { base:'L', u:{ 'Millilitre':0.001,'Litre':1,'Cubic metre':1000,'Teaspoon (US)':0.00492892,'Tablespoon (US)':0.0147868,'Cup (US)':0.236588,'Pint (US)':0.473176,'Gallon (US)':3.78541,'Gallon (UK)':4.54609 } },
+  Speed:    { base:'m/s', u:{ 'Metre/sec':1,'Kilometre/hr':0.277778,'Mile/hr':0.44704,'Foot/sec':0.3048,'Knot':0.514444 } },
+  Time:     { base:'s', u:{ 'Millisecond':0.001,'Second':1,'Minute':60,'Hour':3600,'Day':86400,'Week':604800,'Year':31557600 } },
+  Data:     { base:'byte', u:{ 'Bit':0.125,'Byte':1,'Kilobyte':1024,'Megabyte':1048576,'Gigabyte':1073741824,'Terabyte':1.0995e12 } },
+};
+// Temperature handled separately
+const catSel=$('#cat'), fromU=$('#fromUnit'), toU=$('#toUnit'), fromV=$('#fromVal'), toV=$('#toVal');
+['Length','Mass','Temperature','Area','Volume','Speed','Time','Data'].forEach(c=>catSel.add(new Option(c,c)));
+
+function fillUnits(){
+  const c=catSel.value; fromU.innerHTML=''; toU.innerHTML='';
+  let names;
+  if(c==='Temperature') names=['Celsius','Fahrenheit','Kelvin'];
+  else names=Object.keys(UNITS[c].u);
+  names.forEach(n=>{ fromU.add(new Option(n,n)); toU.add(new Option(n,n)); });
+  fromU.selectedIndex=0; toU.selectedIndex=Math.min(1,names.length-1);
+  convert();
+}
+function toBaseTemp(v,u){ return u==='Celsius'?v : u==='Fahrenheit'?(v-32)*5/9 : v-273.15; } // ->C
+function fromBaseTemp(c,u){ return u==='Celsius'?c : u==='Fahrenheit'?c*9/5+32 : c+273.15; }
+
+function convert(){
+  const c=catSel.value, v=parseFloat(fromV.value); if(isNaN(v)){toV.value='';return;}
+  let out;
+  if(c==='Temperature'){ out=fromBaseTemp(toBaseTemp(v,fromU.value),toU.value); }
+  else { const base=v*UNITS[c].u[fromU.value]; out=base/UNITS[c].u[toU.value]; }
+  toV.value = Number(out.toPrecision(8)).toString();
+}
+$('#swapBtn').onclick=()=>{ const a=fromU.value; fromU.value=toU.value; toU.value=a; convert(); };
+catSel.onchange=fillUnits;
+[fromU,toU].forEach(e=>e.onchange=convert);
+fromV.oninput=convert;
+fillUnits();
+</script>
+</body>
+</html>

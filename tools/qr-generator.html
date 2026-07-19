@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>QR Code Generator — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / Generators / QR Code Generator</div>
+    <div class="th-row">
+      <span class="th-icon g-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v7h-7"/></svg></span>
+      <div><h1>QR Code Generator</h1><p>Make a QR code that opens a link, shows text, or embeds a small file.</p></div>
+    </div>
+  </section>
+
+  <div class="panel reveal">
+    <div class="row" style="gap:8px;margin-bottom:16px">
+      <button class="btn btn-sm btn-primary" data-mode="url">Website / Link</button>
+      <button class="btn btn-sm" data-mode="text">Text</button>
+      <button class="btn btn-sm" data-mode="file">File (small)</button>
+    </div>
+
+    <div id="urlPane" class="field-group">
+      <label class="field">Destination URL</label>
+      <input type="url" id="urlInput" placeholder="https://example.com" />
+    </div>
+    <div id="textPane" class="field-group hidden">
+      <label class="field">Text / message</label>
+      <textarea id="textInput" placeholder="Anything you want encoded…"></textarea>
+    </div>
+    <div id="filePane" class="hidden">
+      <div class="dropzone" id="dz" tabindex="0">
+        <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+        <strong>Drop a small file</strong>
+        <div class="dz-sub" id="fileName">Embedded directly in the QR — keep under ~1 KB (tiny image/text)</div>
+      </div>
+      <input type="file" id="fileInput" class="hidden" />
+    </div>
+
+    <div class="grid-2 mt-2">
+      <div class="field-group"><label class="field">Size: <strong id="szVal">256</strong> px</label><div class="range-row"><input type="range" id="size" min="128" max="1024" step="32" value="256" /></div></div>
+      <div class="field-group"><label class="field">Foreground colour</label><input type="color" id="fg" value="#0b0e16" style="height:46px;padding:4px" /></div>
+    </div>
+    <button class="btn btn-primary" id="genBtn">Generate QR Code</button>
+  </div>
+
+  <div class="panel reveal center hidden" id="resultPanel">
+    <div id="qrBox" style="display:inline-block;padding:18px;background:#fff;border-radius:14px"></div>
+    <div class="row" style="justify-content:center;margin-top:18px">
+      <button class="btn" id="downloadBtn">Download PNG</button>
+    </div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="../assets/js/main.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let mode='url', fileData='';
+
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.mode;
+  document.querySelectorAll('[data-mode]').forEach(x=>x.className='btn btn-sm'+(x===b?' btn-primary':''));
+  $('#urlPane').classList.toggle('hidden',mode!=='url');
+  $('#textPane').classList.toggle('hidden',mode!=='text');
+  $('#filePane').classList.toggle('hidden',mode!=='file');
+});
+
+$('#size').addEventListener('input',e=>$('#szVal').textContent=e.target.value);
+
+AIO.dropzone($('#dz'),$('#fileInput'),{ onFiles: async(files)=>{
+  const f=files[0];
+  if(f.size>2048){ AIO.toast('File too big for a QR (keep under ~1 KB). Host it and use a link instead.','err'); return; }
+  fileData=await AIO.readAsDataURL(f);
+  $('#fileName').textContent=f.name+' · '+AIO.bytes(f.size);
+}});
+
+function getPayload(){
+  if(mode==='url'){ let u=$('#urlInput').value.trim(); if(!u) return null; if(!/^https?:\/\//i.test(u)&&!/^[a-z]+:/i.test(u)) u='https://'+u; return u; }
+  if(mode==='text'){ return $('#textInput').value.trim()||null; }
+  return fileData||null;
+}
+
+$('#genBtn').onclick=()=>{
+  const payload=getPayload();
+  if(!payload){ AIO.toast('Provide something to encode','err'); return; }
+  if(payload.length>2900){ AIO.toast('Content is too large to fit in a QR code','err'); return; }
+  $('#qrBox').innerHTML='';
+  try{
+    new QRCode($('#qrBox'),{ text:payload, width:+$('#size').value, height:+$('#size').value, colorDark:$('#fg').value, colorLight:'#ffffff', correctLevel:QRCode.CorrectLevel.M });
+    $('#resultPanel').classList.remove('hidden');
+    $('#resultPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
+  }catch(e){ AIO.toast('Could not generate QR (content too large)','err'); }
+};
+
+$('#downloadBtn').onclick=()=>{
+  const cv=$('#qrBox').querySelector('canvas'); const img=$('#qrBox').querySelector('img');
+  let url;
+  if(cv) url=cv.toDataURL('image/png');
+  else if(img) url=img.src;
+  if(!url) return;
+  fetch(url).then(r=>r.blob()).then(b=>AIO.download(b,'qrcode.png'));
+};
+</script>
+</body>
+</html>

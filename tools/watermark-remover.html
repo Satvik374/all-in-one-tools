@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Watermark Remover — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / Image / Watermark Remover</div>
+    <div class="th-row">
+      <span class="th-icon g-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s7 4.5 7 11a7 7 0 0 1-14 0c0-2 .8-3.8 2-5.5"/><path d="m3 3 18 18"/></svg></span>
+      <div><h1>Watermark Remover</h1><p>Paint over a watermark and fill it in from the surrounding pixels.</p></div>
+    </div>
+  </section>
+
+  <div class="note warn reveal" style="margin-bottom:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> This is a manual content-aware fill — you brush over the mark and it's reconstructed from nearby pixels. Works best on watermarks over flat or smooth areas. Only remove watermarks you have the right to remove.</div>
+
+  <div class="panel reveal" id="uploadPanel">
+    <div class="dropzone" id="dz" tabindex="0">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+      <strong>Drop an image</strong><div class="dz-sub">JPG · PNG · WEBP</div>
+    </div>
+    <input type="file" id="fileInput" class="hidden" accept="image/*" />
+  </div>
+
+  <div class="panel reveal hidden" id="editPanel">
+    <div class="toolbar" style="margin-bottom:14px">
+      <label class="field" style="margin:0">Brush <strong id="bsVal">28</strong>px</label>
+      <input type="range" id="brush" min="6" max="90" value="28" style="width:140px" />
+      <span style="flex:1"></span>
+      <button class="btn btn-sm" id="undoBtn">Undo mask</button>
+      <button class="btn btn-sm" id="healBtn">Heal painted area</button>
+    </div>
+    <div class="canvas-stage"><canvas id="cv" style="cursor:crosshair;touch-action:none"></canvas></div>
+    <div class="row mt-2">
+      <button class="btn btn-primary" id="dlBtn">Download Result</button>
+      <button class="btn btn-ghost" id="newBtn">Choose another</button>
+    </div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const cv=$('#cv'), ctx=cv.getContext('2d');
+let img=null, mask=null, drawing=false, brush=28, scale=1, srcName='image', undoStack=[];
+
+AIO.dropzone($('#dz'),$('#fileInput'),{ accept:'image/*', onFiles:async(files)=>{
+  const f=files[0]; srcName=f.name.replace(/\.[^.]+$/,'');
+  img=await AIO.loadImage(await AIO.readAsDataURL(f));
+  const maxDim=1400; scale=Math.min(1,maxDim/Math.max(img.naturalWidth,img.naturalHeight));
+  cv.width=Math.round(img.naturalWidth*scale); cv.height=Math.round(img.naturalHeight*scale);
+  ctx.drawImage(img,0,0,cv.width,cv.height);
+  mask=new Uint8Array(cv.width*cv.height);
+  $('#uploadPanel').classList.add('hidden'); $('#editPanel').classList.remove('hidden');
+}});
+
+$('#brush').oninput=e=>{ brush=+e.target.value; $('#bsVal').textContent=brush; };
+
+function pos(e){ const r=cv.getBoundingClientRect(); const t=e.touches?e.touches[0]:e; return { x:(t.clientX-r.left)*(cv.width/r.width), y:(t.clientY-r.top)*(cv.height/r.height) }; }
+function paint(p){
+  ctx.fillStyle='rgba(255,60,120,0.5)';
+  ctx.beginPath(); ctx.arc(p.x,p.y,brush/2,0,7); ctx.fill();
+  const r=Math.ceil(brush/2);
+  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){ if(dx*dx+dy*dy<=r*r){ const x=Math.round(p.x+dx),y=Math.round(p.y+dy); if(x>=0&&y>=0&&x<cv.width&&y<cv.height) mask[y*cv.width+x]=1; } }
+}
+function start(e){ e.preventDefault(); undoStack.push(ctx.getImageData(0,0,cv.width,cv.height)); if(undoStack.length>12)undoStack.shift(); drawing=true; paint(pos(e)); }
+function move(e){ if(drawing){ e.preventDefault(); paint(pos(e)); } }
+function end(){ drawing=false; }
+cv.addEventListener('mousedown',start); cv.addEventListener('mousemove',move); window.addEventListener('mouseup',end);
+cv.addEventListener('touchstart',start); cv.addEventListener('touchmove',move); window.addEventListener('touchend',end);
+
+$('#undoBtn').onclick=()=>{ if(undoStack.length){ ctx.putImageData(undoStack.pop(),0,0); mask=new Uint8Array(cv.width*cv.height); } };
+
+function redrawClean(){ ctx.drawImage(img,0,0,cv.width,cv.height); }
+
+$('#healBtn').onclick=()=>{
+  if(!mask.some(v=>v)){ AIO.toast('Paint over the watermark first','info'); return; }
+  redrawClean(); // remove pink overlay, keep original pixels
+  const w=cv.width,h=cv.height; const id=ctx.getImageData(0,0,w,h); const d=id.data;
+  const m=Uint8Array.from(mask);
+  // iterative diffusion inpaint: fill masked pixels from known neighbors
+  for(let pass=0; pass<40; pass++){
+    let changed=false; const snapshot=Float32Array.from(d);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){ const idx=y*w+x; if(!m[idx])continue;
+      let r=0,g=0,b=0,n=0;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){ if(!dx&&!dy)continue; const nx=x+dx,ny=y+dy; if(nx<0||ny<0||nx>=w||ny>=h)continue; const ni=ny*w+nx; if(m[ni]&&pass<2)continue; const p=ni*4; r+=snapshot[p];g+=snapshot[p+1];b+=snapshot[p+2];n++; }
+      if(n){ const p=idx*4; d[p]=r/n; d[p+1]=g/n; d[p+2]=b/n; d[p+3]=255; m[idx]= pass<3?1: (n>=6?0:1); changed=true; }
+    }
+    if(!changed)break;
+  }
+  ctx.putImageData(id,0,0);
+  mask=new Uint8Array(cv.width*cv.height);
+  AIO.toast('Painted area healed — paint more if needed');
+};
+
+$('#newBtn').onclick=()=>{ $('#editPanel').classList.add('hidden'); $('#uploadPanel').classList.remove('hidden'); undoStack=[]; };
+$('#dlBtn').onclick=()=>{
+  // export at original resolution
+  const out=document.createElement('canvas'); out.width=img.naturalWidth; out.height=img.naturalHeight;
+  out.getContext('2d').drawImage(cv,0,0,out.width,out.height);
+  out.toBlob(b=>{ AIO.download(b,srcName+'-cleaned.png'); AIO.toast('Result downloaded'); },'image/png');
+};
+</script>
+</body>
+</html>

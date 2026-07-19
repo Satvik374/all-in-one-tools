@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Image Cropper — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / Image / Image Cropper</div>
+    <div class="th-row">
+      <span class="th-icon g-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></svg></span>
+      <div><h1>Image Cropper</h1><p>Crop, rotate and flip — with free or fixed aspect ratios.</p></div>
+    </div>
+  </section>
+
+  <div class="panel reveal" id="uploadPanel">
+    <div class="dropzone" id="dz" tabindex="0">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+      <strong>Drop an image to crop</strong>
+      <div class="dz-sub">JPG · PNG · WEBP</div>
+    </div>
+    <input type="file" id="fileInput" class="hidden" accept="image/*" />
+  </div>
+
+  <div class="panel reveal hidden" id="editPanel">
+    <div class="toolbar" style="margin-bottom:14px">
+      <span class="faint" style="font-size:.82rem;margin-right:4px">Ratio:</span>
+      <button class="btn btn-sm btn-primary" data-ratio="NaN">Free</button>
+      <button class="btn btn-sm" data-ratio="1">1:1</button>
+      <button class="btn btn-sm" data-ratio="1.7778">16:9</button>
+      <button class="btn btn-sm" data-ratio="1.3333">4:3</button>
+      <button class="btn btn-sm" data-ratio="0.75">3:4</button>
+      <span style="flex:1"></span>
+      <button class="btn btn-sm" id="rotL">⟲</button>
+      <button class="btn btn-sm" id="rotR">⟳</button>
+      <button class="btn btn-sm" id="flipH">⇄</button>
+      <button class="btn btn-sm" id="flipV">⇅</button>
+      <button class="btn btn-sm" id="resetBtn">Reset</button>
+    </div>
+    <div style="max-height:62vh"><img id="cropImg" style="max-width:100%;display:block" /></div>
+    <div class="row mt-2">
+      <button class="btn btn-primary" id="cropBtn">Crop &amp; Download</button>
+      <button class="btn btn-ghost" id="newBtn">Choose another</button>
+    </div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js"></script>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let cropper=null, scaleX=1, scaleY=1, srcType='image/png', srcName='image';
+
+AIO.dropzone($('#dz'),$('#fileInput'),{ accept:'image/*', onFiles:async(files)=>{
+  const f=files[0]; srcType=f.type||'image/png'; srcName=f.name.replace(/\.[^.]+$/,'');
+  $('#cropImg').src=await AIO.readAsDataURL(f);
+  $('#uploadPanel').classList.add('hidden'); $('#editPanel').classList.remove('hidden');
+  if(cropper) cropper.destroy();
+  cropper=new Cropper($('#cropImg'),{ viewMode:1, autoCropArea:0.85, background:false });
+}});
+
+document.querySelectorAll('[data-ratio]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-ratio]').forEach(x=>x.className='btn btn-sm'+(x===b?' btn-primary':''));
+  cropper.setAspectRatio(parseFloat(b.dataset.ratio));
+});
+$('#rotL').onclick=()=>cropper.rotate(-90);
+$('#rotR').onclick=()=>cropper.rotate(90);
+$('#flipH').onclick=()=>{ scaleX*=-1; cropper.scaleX(scaleX); };
+$('#flipV').onclick=()=>{ scaleY*=-1; cropper.scaleY(scaleY); };
+$('#resetBtn').onclick=()=>{ cropper.reset(); scaleX=scaleY=1; };
+$('#newBtn').onclick=()=>{ $('#editPanel').classList.add('hidden'); $('#uploadPanel').classList.remove('hidden'); };
+
+$('#cropBtn').onclick=()=>{
+  const canvas=cropper.getCroppedCanvas({ maxWidth:8192, maxHeight:8192 });
+  const type=srcType==='image/jpeg'?'image/jpeg':'image/png';
+  const ext=type==='image/jpeg'?'jpg':'png';
+  canvas.toBlob(b=>{ AIO.download(b,srcName+'-cropped.'+ext); AIO.toast('Cropped image downloaded'); }, type, 0.95);
+};
+</script>
+</body>
+</html>

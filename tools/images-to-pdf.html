@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Images to PDF — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / PDF / Images to PDF</div>
+    <div class="th-row">
+      <span class="th-icon g-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M13 3v5h5"/></svg></span>
+      <div><h1>Images → PDF</h1><p>Combine images into a single PDF. Drag to reorder before exporting.</p></div>
+    </div>
+  </section>
+
+  <div class="panel reveal">
+    <div class="dropzone" id="dz" tabindex="0">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+      <strong>Drop images here</strong><div class="dz-sub">JPG · PNG · WEBP — add as many as you like</div>
+    </div>
+    <input type="file" id="fileInput" class="hidden" accept="image/*" multiple />
+    <div id="list" class="file-list mt-2"></div>
+  </div>
+
+  <div class="panel reveal hidden" id="opts">
+    <div class="grid-2">
+      <div class="field-group"><label class="field">Page size</label><select id="pageSize"><option value="fit">Match each image</option><option value="a4">A4 (portrait)</option><option value="letter">Letter</option></select></div>
+      <div class="field-group"><label class="field">Margin (pt)</label><input type="number" id="margin" value="0" min="0" /></div>
+    </div>
+    <button class="btn btn-primary" id="goBtn">Create PDF</button>
+    <div id="prog" class="mt-2"></div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let files=[];
+AIO.dropzone($('#dz'),$('#fileInput'),{ accept:'image/*', onFiles:(a)=>{ files=files.concat(a); render(); }});
+
+function render(){
+  $('#opts').classList.toggle('hidden',!files.length);
+  $('#list').innerHTML='';
+  files.forEach((f,i)=>{
+    const item=AIO.el('div',{class:'file-item draggable',draggable:'true'});
+    item.innerHTML=`<div class="fi-thumb"><img src="${URL.createObjectURL(f)}" style="width:100%;height:100%;object-fit:cover;border-radius:9px"/></div><div class="fi-meta"><div class="fi-name">${i+1}. ${f.name}</div><div class="fi-sub">${AIO.bytes(f.size)} · drag to reorder</div></div><span class="fi-x">${AIO.icon('x')}</span>`;
+    item.querySelector('.fi-x').onclick=()=>{ files.splice(i,1); render(); };
+    item.addEventListener('dragstart',()=>{ item.classList.add('dragging'); window._dragI=i; });
+    item.addEventListener('dragend',()=>item.classList.remove('dragging'));
+    item.addEventListener('dragover',e=>e.preventDefault());
+    item.addEventListener('drop',e=>{ e.preventDefault(); const from=window._dragI; if(from===i)return; const [m]=files.splice(from,1); files.splice(i,0,m); render(); });
+    $('#list').appendChild(item);
+  });
+}
+
+const SIZES={a4:[595.28,841.89],letter:[612,792]};
+$('#goBtn').onclick=async()=>{
+  if(!files.length)return;
+  const pr=AIO.progress($('#prog'),'Building PDF…');
+  try{
+    const { PDFDocument }=PDFLib; const doc=await PDFDocument.create();
+    const mode=$('#pageSize').value, margin=+$('#margin').value||0;
+    for(let i=0;i<files.length;i++){
+      pr.set(i/files.length*100,`Adding image ${i+1} / ${files.length}`);
+      const f=files[i]; let bytes=new Uint8Array(await AIO.readAsArrayBuffer(f)); let img, type=f.type;
+      if(type==='image/png') img=await doc.embedPng(bytes);
+      else if(type==='image/jpeg') img=await doc.embedJpg(bytes);
+      else { // convert webp/others via canvas to png
+        const el=await AIO.loadImage(await AIO.readAsDataURL(f)); const cv=document.createElement('canvas'); cv.width=el.naturalWidth; cv.height=el.naturalHeight; cv.getContext('2d').drawImage(el,0,0);
+        const b=await new Promise(r=>cv.toBlob(r,'image/png')); img=await doc.embedPng(new Uint8Array(await b.arrayBuffer()));
+      }
+      let pw,ph;
+      if(mode==='fit'){ pw=img.width+margin*2; ph=img.height+margin*2; }
+      else { [pw,ph]=SIZES[mode]; }
+      const page=doc.addPage([pw,ph]);
+      const availW=pw-margin*2, availH=ph-margin*2;
+      const s=Math.min(availW/img.width, availH/img.height, 1*(mode==='fit'?1:Infinity));
+      const dw=img.width*s, dh=img.height*s;
+      page.drawImage(img,{ x:(pw-dw)/2, y:(ph-dh)/2, width:dw, height:dh });
+    }
+    pr.set(100,'Saving…');
+    const out=await doc.save();
+    AIO.download(new Blob([out],{type:'application/pdf'}),'images.pdf');
+    pr.done(); AIO.toast('PDF created with '+files.length+' page(s)');
+  }catch(e){ pr.done(); AIO.toast('Failed: '+e.message,'err'); }
+};
+</script>
+</body>
+</html>

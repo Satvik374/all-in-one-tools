@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>All-in-One Tools — PDF, Image & Utility Toolkit</title>
+<meta name="description" content="20+ free privacy-first tools that run entirely in your browser: convert, compress, edit PDFs & images, OCR, QR codes, calculators and converters." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/css/styles.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%237c5cff' d='M13 2 3 14h9l-1 8 10-12h-9z'/%3E%3C/svg%3E" />
+</head>
+<body>
+<header data-site-header></header>
+
+<main class="container">
+  <section class="hero">
+    <span class="eyebrow"><span class="dot"></span> 21 tools · privacy-first · runs in your browser</span>
+    <h1>Every tool you need,<br /><span class="grad">in one place.</span></h1>
+    <p class="lead">Convert, compress and edit PDFs &amp; images, run OCR, generate QR codes, crunch numbers — all free, all private. Your files never leave your device.</p>
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="toolSearch" type="text" placeholder="Search tools — e.g. compress, merge, QR…" autocomplete="off" />
+    </div>
+  </section>
+
+  <div id="catalog"></div>
+
+  <p id="noResults" class="center muted hidden" style="padding:40px 0">No tools match your search.</p>
+</main>
+
+<footer data-site-footer></footer>
+
+<script src="assets/js/main.js"></script>
+<script>
+/* ---------- Tool catalog (single source of truth) ---------- */
+const CATEGORIES = [
+  { id: 'ai',    name: 'AI Tools',                  grad: 'g-ai',    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5z"/></svg>' },
+  { id: 'pdf',   name: 'PDF Tools',                 grad: 'g-pink',  icon: AIO.icon('file') },
+  { id: 'image', name: 'Image Tools',               grad: 'g-brand', icon: AIO.icon('image') },
+  { id: 'gen',   name: 'Generators & Utilities',    grad: 'g-green', icon: AIO.icon('bolt') },
+  { id: 'calc',  name: 'Calculators & Converters',  grad: 'g-amber', icon: AIO.icon('info') },
+];
+
+const ic = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+
+const TOOLS = [
+  // AI
+  { cat:'ai', href:'tools/ai-humanizer.html', name:'AI Humanizer', desc:'Rewrite text to sound naturally human.', icon: ic('<path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5z"/>') },
+  { cat:'ai', href:'tools/ai-image-detector.html', name:'AI Image Detector', desc:'Estimate if an image is AI-generated.', icon: ic('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>') },
+  // PDF
+  { cat:'pdf', href:'tools/pdf-to-images.html', name:'PDF → Images', desc:'Export every page as PNG or JPG.', icon: ic('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.6"/><path d="m21 14-4-4L7 20"/>') },
+  { cat:'pdf', href:'tools/images-to-pdf.html', name:'Images → PDF', desc:'Combine images into one PDF.', icon: ic('<path d="M4 5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M13 3v5h5"/><path d="M8 13h6M8 16h6"/>') },
+  { cat:'pdf', href:'tools/merge-pdf.html', name:'Merge PDFs', desc:'Join multiple PDFs, reorder pages.', icon: ic('<path d="M8 3H6a2 2 0 0 0-2 2v5M16 3h2a2 2 0 0 1 2 2v5M8 21H6a2 2 0 0 1-2-2v-5M16 21h2a2 2 0 0 0 2-2v-5"/><path d="M9 12h6"/>') },
+  { cat:'pdf', href:'tools/compress-pdf.html', name:'PDF Compressor', desc:'Shrink PDF size by rasterizing.', icon: ic('<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="m9 13 3 3 3-3M12 16V8"/>') },
+  { cat:'pdf', href:'tools/edit-pdf.html', name:'PDF Editor', desc:'Reorder, rotate, delete & add text.', icon: ic('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>') },
+  { cat:'pdf', href:'tools/pdf-to-word.html', name:'PDF → Word', desc:'Extract text into a .docx file.', icon: ic('<path d="M4 5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M13 3v5h5"/><path d="m8 12 1.5 5L11 13l1.5 4L14 12"/>') },
+  { cat:'pdf', href:'tools/word-to-pdf.html', name:'Word &rarr; PDF', desc:'Convert .docx text into a PDF.', icon: ic('<path d="M4 5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M13 3v5h5"/><path d="M8 12h8M8 16h8M8 8h2"/>') },
+  { cat:'pdf', href:'tools/pdf-ocr.html', name:'PDF OCR', desc:'Read text from scanned pages.', icon: ic('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>') },
+  // Image
+  { cat:'image', href:'tools/image-convert.html', name:'Image Converter', desc:'PNG · JPG · WEBP · BMP — any to any.', icon: ic('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 15l4-4 5 5M14 11l3-3 4 4"/><circle cx="8" cy="8" r="1.5"/>') },
+  { cat:'image', href:'tools/image-compress.html', name:'Image Compressor', desc:'Reduce size, keep quality.', icon: ic('<path d="M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3M8 3H5a2 2 0 0 0-2 2v3"/><path d="m9 15 3-3 3 3"/>') },
+  { cat:'image', href:'tools/image-crop.html', name:'Image Cropper', desc:'Crop, rotate, fixed ratios.', icon: ic('<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/>') },
+  { cat:'image', href:'tools/image-upscale.html', name:'Image Upscaler', desc:'2× / 4× high-quality resample.', icon: ic('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>') },
+  { cat:'image', href:'tools/watermark-remover.html', name:'Watermark Remover', desc:'Brush out marks (manual).', icon: ic('<path d="M12 2s7 4.5 7 11a7 7 0 0 1-14 0c0-2 .8-3.8 2-5.5"/><path d="m3 3 18 18"/>') },
+  // Generators
+  { cat:'gen', href:'tools/qr-generator.html', name:'QR Code Generator', desc:'Link, text or file → QR.', icon: ic('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v7h-7"/>') },
+  { cat:'gen', href:'tools/password-generator.html', name:'Password Generator', desc:'Strong, customizable passwords.', icon: ic('<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>') },
+  // Calculators
+  { cat:'calc', href:'tools/age-calculator.html', name:'Age Calculator', desc:'Exact age in years, months, days.', icon: ic('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15h2M14 15h2"/>') },
+  { cat:'calc', href:'tools/bmi-calculator.html', name:'BMI Calculator', desc:'Body Mass Index & category.', icon: ic('<path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6M12 12l5-5"/>') },
+  { cat:'calc', href:'tools/unit-converter.html', name:'Unit Converter', desc:'Length, weight, temp, data…', icon: ic('<path d="M3 7h13l-3-3M21 17H8l3 3"/>') },
+  { cat:'calc', href:'tools/currency-converter.html', name:'Currency Converter', desc:'Live exchange rates.', icon: ic('<circle cx="12" cy="12" r="9"/><path d="M14.5 9a3 3 0 0 0-2.5-1.2C10 7.8 9 8.7 9 10c0 2.6 6 1.4 6 4 0 1.3-1 2.2-3 2.2A3 3 0 0 1 9.5 15M12 6v2M12 16v2"/>') },
+];
+
+/* ---------- Render ---------- */
+const catalog = document.getElementById('catalog');
+CATEGORIES.forEach(c => {
+  const tools = TOOLS.filter(t => t.cat === c.id);
+  const sec = AIO.el('section', { class: 'category reveal', id: c.id });
+  sec.innerHTML = `
+    <div class="category-head">
+      <span class="cat-icon ${c.grad}">${c.icon}</span>
+      <h2>${c.name}</h2><span class="count">${tools.length} tools</span>
+    </div>
+    <div class="grid"></div>`;
+  const grid = sec.querySelector('.grid');
+  tools.forEach(t => {
+    const card = AIO.el('a', { class: 'tool-card', href: t.href, 'data-name': (t.name + ' ' + t.desc).toLowerCase() });
+    card.innerHTML = `
+      ${t.soon ? '<span class="badge-soon">soon</span>' : ''}
+      <span class="tc-icon ${c.grad}">${t.icon}</span>
+      <h3>${t.name}</h3><p>${t.desc}</p>`;
+    grid.appendChild(card);
+  });
+  catalog.appendChild(sec);
+});
+
+/* ---------- Search ---------- */
+const search = document.getElementById('toolSearch');
+const noRes = document.getElementById('noResults');
+search.addEventListener('input', () => {
+  const q = search.value.trim().toLowerCase();
+  let visible = 0;
+  document.querySelectorAll('.category').forEach(sec => {
+    let shown = 0;
+    sec.querySelectorAll('.tool-card').forEach(card => {
+      const match = !q || card.dataset.name.includes(q);
+      card.style.display = match ? '' : 'none';
+      if (match) { shown++; visible++; }
+    });
+    sec.style.display = shown ? '' : 'none';
+  });
+  noRes.classList.toggle('hidden', visible > 0);
+});
+</script>
+</body>
+</html>

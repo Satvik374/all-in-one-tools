@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BMI Calculator — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / Calculators / BMI Calculator</div>
+    <div class="th-row">
+      <span class="th-icon g-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6M12 12l5-5"/></svg></span>
+      <div><h1>BMI Calculator</h1><p>Calculate your Body Mass Index and see which category you fall into.</p></div>
+    </div>
+  </section>
+
+  <div class="panel reveal">
+    <div class="row mt-1" style="gap:8px;margin-bottom:16px">
+      <button class="btn btn-sm btn-primary" id="metricBtn">Metric (kg, cm)</button>
+      <button class="btn btn-sm" id="imperialBtn">Imperial (lb, ft/in)</button>
+    </div>
+    <div id="metricFields" class="grid-2">
+      <div class="field-group"><label class="field">Weight (kg)</label><input type="number" id="kg" placeholder="70" min="1" step="0.1" /></div>
+      <div class="field-group"><label class="field">Height (cm)</label><input type="number" id="cm" placeholder="175" min="1" step="0.1" /></div>
+    </div>
+    <div id="imperialFields" class="grid-3 hidden">
+      <div class="field-group"><label class="field">Weight (lb)</label><input type="number" id="lb" placeholder="154" min="1" step="0.1" /></div>
+      <div class="field-group"><label class="field">Height (ft)</label><input type="number" id="ft" placeholder="5" min="0" step="1" /></div>
+      <div class="field-group"><label class="field">Height (in)</label><input type="number" id="in" placeholder="9" min="0" step="0.1" /></div>
+    </div>
+    <button class="btn btn-primary" id="calcBtn">Calculate BMI</button>
+  </div>
+
+  <div class="panel reveal hidden" id="resultPanel">
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><div class="s-lbl">Your BMI</div><div style="font-size:3rem;font-weight:850;letter-spacing:-.03em" id="bmiVal">—</div></div>
+      <div style="text-align:right"><div class="s-lbl">Category</div><div style="font-size:1.4rem;font-weight:800" id="catVal">—</div></div>
+    </div>
+    <div class="progress mt-2" style="height:14px"><span id="bmiBar"></span></div>
+    <div class="row faint mt-1" style="justify-content:space-between;font-size:.78rem">
+      <span>Underweight &lt;18.5</span><span>Normal 18.5–25</span><span>Overweight 25–30</span><span>Obese 30+</span>
+    </div>
+    <p class="muted mt-2" id="advice" style="font-size:.9rem"></p>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let mode='metric';
+function setMode(m){
+  mode=m;
+  $('#metricFields').classList.toggle('hidden', m!=='metric');
+  $('#imperialFields').classList.toggle('hidden', m==='metric');
+  $('#metricBtn').className='btn btn-sm '+(m==='metric'?'btn-primary':'');
+  $('#imperialBtn').className='btn btn-sm '+(m==='imperial'?'btn-primary':'');
+}
+$('#metricBtn').onclick=()=>setMode('metric');
+$('#imperialBtn').onclick=()=>setMode('imperial');
+
+function calc(){
+  let kg,m;
+  if(mode==='metric'){ kg=+$('#kg').value; const cm=+$('#cm').value; if(!kg||!cm){AIO.toast('Enter weight and height','err');return;} m=cm/100; }
+  else { const lb=+$('#lb').value, ft=+$('#ft').value||0, inch=+$('#in').value||0; if(!lb||(!ft&&!inch)){AIO.toast('Enter weight and height','err');return;} kg=lb*0.453592; m=(ft*12+inch)*0.0254; }
+  const bmi=kg/(m*m);
+  if(!isFinite(bmi)||bmi<=0){AIO.toast('Check your values','err');return;}
+  let cat,color,adv;
+  if(bmi<18.5){cat='Underweight';color='var(--grad-amber)';adv='You may benefit from gaining some weight. Consider speaking with a healthcare professional.';}
+  else if(bmi<25){cat='Normal';color='var(--grad-green)';adv='You are within a healthy weight range. Keep it up!';}
+  else if(bmi<30){cat='Overweight';color='var(--grad-amber)';adv='A bit above the healthy range. Regular activity and balanced diet can help.';}
+  else {cat='Obese';color='var(--grad-pink)';adv='Consider consulting a healthcare professional about a healthy plan.';}
+  $('#bmiVal').textContent=bmi.toFixed(1);
+  $('#catVal').textContent=cat; $('#catVal').style.color=color.includes('green')?'var(--accent-green)':color.includes('pink')?'var(--accent-pink)':'var(--accent-amber)';
+  const pct=Math.min(100,((bmi-12)/(40-12))*100);
+  $('#bmiBar').style.width=Math.max(4,pct)+'%'; $('#bmiBar').style.background=color;
+  $('#advice').textContent=adv;
+  $('#resultPanel').classList.remove('hidden');
+}
+$('#calcBtn').addEventListener('click',calc);
+</script>
+</body>
+</html>

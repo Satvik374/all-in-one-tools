@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Merge PDFs — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / PDF / Merge PDFs</div>
+    <div class="th-row">
+      <span class="th-icon g-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H6a2 2 0 0 0-2 2v5M16 3h2a2 2 0 0 1 2 2v5M8 21H6a2 2 0 0 1-2-2v-5M16 21h2a2 2 0 0 0 2-2v-5"/><path d="M9 12h6"/></svg></span>
+      <div><h1>Merge PDFs</h1><p>Combine several PDFs into one. Drag files to set the order.</p></div>
+    </div>
+  </section>
+
+  <div class="panel reveal">
+    <div class="dropzone" id="dz" tabindex="0">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+      <strong>Drop PDF files here</strong><div class="dz-sub">Two or more PDFs</div>
+    </div>
+    <input type="file" id="fileInput" class="hidden" accept="application/pdf,.pdf" multiple />
+    <div id="list" class="file-list mt-2"></div>
+  </div>
+
+  <div class="panel reveal hidden" id="opts">
+    <button class="btn btn-primary" id="goBtn">Merge PDFs</button>
+    <div id="prog" class="mt-2"></div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let files=[];
+AIO.dropzone($('#dz'),$('#fileInput'),{ accept:'.pdf,application/pdf', onFiles:(a)=>{ files=files.concat(a); render(); }});
+function render(){
+  $('#opts').classList.toggle('hidden',files.length<1);
+  $('#list').innerHTML='';
+  files.forEach((f,i)=>{
+    const item=AIO.el('div',{class:'file-item draggable',draggable:'true'});
+    item.innerHTML=`<div class="fi-thumb">${AIO.icon('file')}</div><div class="fi-meta"><div class="fi-name">${i+1}. ${f.name}</div><div class="fi-sub">${AIO.bytes(f.size)} · drag to reorder</div></div><span class="fi-x">${AIO.icon('x')}</span>`;
+    item.querySelector('.fi-x').onclick=()=>{ files.splice(i,1); render(); };
+    item.addEventListener('dragstart',()=>{ item.classList.add('dragging'); window._dragI=i; });
+    item.addEventListener('dragend',()=>item.classList.remove('dragging'));
+    item.addEventListener('dragover',e=>e.preventDefault());
+    item.addEventListener('drop',e=>{ e.preventDefault(); const from=window._dragI; if(from===i)return; const [m]=files.splice(from,1); files.splice(i,0,m); render(); });
+    $('#list').appendChild(item);
+  });
+}
+$('#goBtn').onclick=async()=>{
+  if(files.length<1){ AIO.toast('Add at least one PDF','err'); return; }
+  const pr=AIO.progress($('#prog'),'Merging…');
+  try{
+    const { PDFDocument }=PDFLib; const out=await PDFDocument.create();
+    for(let i=0;i<files.length;i++){
+      pr.set(i/files.length*100,`Adding ${files[i].name}`);
+      const src=await PDFDocument.load(await AIO.readAsArrayBuffer(files[i]),{ignoreEncryption:true});
+      const pages=await out.copyPages(src,src.getPageIndices());
+      pages.forEach(p=>out.addPage(p));
+    }
+    pr.set(100,'Saving…');
+    const bytes=await out.save();
+    AIO.download(new Blob([bytes],{type:'application/pdf'}),'merged.pdf');
+    pr.done(); AIO.toast(`Merged ${files.length} file(s) · ${out.getPageCount()} pages`);
+  }catch(e){ pr.done(); AIO.toast('Merge failed: '+e.message,'err'); }
+};
+</script>
+</body>
+</html>

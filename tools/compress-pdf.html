@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Compress PDF — All-in-One Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;850&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+<header data-site-header></header>
+<main class="container">
+  <section class="tool-hero reveal">
+    <div class="breadcrumb"><a href="../index.html">Home</a> / PDF / Compress PDF</div>
+    <div class="th-row">
+      <span class="th-icon g-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="m9 13 3 3 3-3M12 16V8"/></svg></span>
+      <div><h1>PDF Compressor</h1><p>Reduce PDF file size by re-rendering pages as compressed JPG images.</p></div>
+    </div>
+  </section>
+
+  <div class="note reveal" style="margin-bottom:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg> Best for scanned or image-heavy PDFs. Pages become images, so text is no longer selectable in the output.</div>
+
+  <div class="panel reveal">
+    <div class="dropzone" id="dz" tabindex="0">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
+      <strong>Drop a PDF to compress</strong><div class="dz-sub">Processed locally</div>
+    </div>
+    <input type="file" id="fileInput" class="hidden" accept="application/pdf,.pdf" />
+  </div>
+
+  <div class="panel reveal hidden" id="opts">
+    <div class="grid-2">
+      <div class="field-group"><label class="field">Compression level</label><select id="level"><option value="0.5">Strong (smallest)</option><option value="0.7" selected>Balanced</option><option value="0.85">Light (best quality)</option></select></div>
+      <div class="field-group"><label class="field">Render scale</label><select id="scale"><option value="1">Low (72 dpi)</option><option value="1.5" selected>Medium (108 dpi)</option><option value="2">High (144 dpi)</option></select></div>
+    </div>
+    <button class="btn btn-primary" id="goBtn">Compress PDF</button>
+    <div id="prog" class="mt-2"></div>
+    <div id="stats" class="stat-cards mt-2 hidden"></div>
+  </div>
+</main>
+<footer data-site-footer></footer>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="../assets/js/main.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+let pdfData=null, baseName='document', origSize=0;
+
+AIO.dropzone($('#dz'),$('#fileInput'),{ accept:'.pdf,application/pdf', onFiles:async(files)=>{
+  baseName=files[0].name.replace(/\.pdf$/i,''); origSize=files[0].size; pdfData=await AIO.readAsArrayBuffer(files[0]);
+  $('#opts').classList.remove('hidden'); AIO.toast('PDF loaded ('+AIO.bytes(origSize)+')');
+}});
+
+$('#goBtn').onclick=async()=>{
+  if(!pdfData)return;
+  const quality=+$('#level').value, scale=+$('#scale').value;
+  const pr=AIO.progress($('#prog'),'Compressing…'); $('#stats').classList.add('hidden');
+  try{
+    const pdf=await pdfjsLib.getDocument({data:pdfData.slice(0)}).promise;
+    const { PDFDocument }=PDFLib; const out=await PDFDocument.create();
+    for(let i=1;i<=pdf.numPages;i++){
+      pr.set((i-1)/pdf.numPages*100,`Page ${i} / ${pdf.numPages}`);
+      const page=await pdf.getPage(i); const vp=page.getViewport({scale});
+      const cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
+      const ctx=cv.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height);
+      await page.render({canvasContext:ctx,viewport:vp}).promise;
+      const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',quality));
+      const img=await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+      const p=out.addPage([vp.width,vp.height]); p.drawImage(img,{x:0,y:0,width:vp.width,height:vp.height});
+    }
+    pr.set(100,'Saving…');
+    const bytes=await out.save(); const newSize=bytes.byteLength;
+    AIO.download(new Blob([bytes],{type:'application/pdf'}),baseName+'-compressed.pdf');
+    pr.done();
+    const saved=Math.max(0,100-(newSize/origSize*100));
+    $('#stats').classList.remove('hidden');
+    $('#stats').innerHTML=`<div class="stat"><div class="s-val">${AIO.bytes(origSize)}</div><div class="s-lbl">Original</div></div><div class="stat"><div class="s-val good">${AIO.bytes(newSize)}</div><div class="s-lbl">Compressed</div></div><div class="stat"><div class="s-val good">${saved.toFixed(0)}%</div><div class="s-lbl">Reduced</div></div>`;
+    AIO.toast(newSize<origSize?`Saved ${AIO.bytes(origSize-newSize)}`:'Done (already well-optimized)');
+  }catch(e){ pr.done(); AIO.toast('Failed: '+e.message,'err'); }
+};
+</script>
+</body>
+</html>

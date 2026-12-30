@@ -74,6 +74,11 @@ The backend serves the site and proxies OpenRouter requests, so your API key sta
 | `OPENROUTER_TEXT_MODEL` | No | `meta-llama/llama-3.3-70b-instruct:free` | Model for AI Humanizer |
 | `OPENROUTER_VISION_MODEL` | No | `meta-llama/llama-3.2-11b-vision-instruct:free` | Model for AI Image Detector |
 | `PORT` | No | `3000` | Port for the local server |
+| `HOST` | No | `127.0.0.1` | Bind address. Loopback by default so the AI proxy (and your key) is not reachable from other machines; set only if you mean to expose it, behind your own auth |
+| `AI_RATE_LIMIT_PER_MINUTE` | No | `20` | Max AI requests per client per minute |
+| `ALLOW_FILE_ORIGIN` | No | `true` | Allow `file://` pages (`Origin: null`) to call the AI endpoints; set `false` to refuse them |
+
+The AI endpoints refuse cross-site browser requests and CORS is limited to loopback/`file://` origins, so other websites cannot spend your OpenRouter key. Static serving is allowlisted to the site itself (`index.html`, `tools/`, `assets/`); `server.js`, `.env` and other files are not downloadable.
 
 ## API endpoints
 
